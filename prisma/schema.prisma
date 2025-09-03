@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int      @id @default(autoincrement())
+  email           String   @unique
+  name            String?
+  phone           String?
+  password        String
+  profile_picture String?
+  is_admin        Boolean  @default(false)
+  is_verified     Boolean  @default(false)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  products Product[]
+  sessions Session[]
+  carts    Cart[]
+  orders   Order[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id
+  user_id    Int
+  created_at DateTime @default(now())
+  expires_at DateTime
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  created_at  DateTime @default(now())
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model ProductType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  category_id Int
+  created_at  DateTime @default(now())
+
+  products Product[]
+
+  @@map("product_types")
+}
+
+model Product {
+  id              Int      @id @default(autoincrement())
+  title           String
+  description     String?
+  price           Decimal?
+  images          String[]
+  condition       String?
+  brand_name      String?
+  is_branded      Boolean  @default(false)
+  is_for_sale     Boolean  @default(true)
+  location        String?
+  status          String   @default("PENDING")
+  moderation_note String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  user_id         Int
+  category_id     Int
+  product_type_id Int
+
+  user        User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  category    Category    @relation(fields: [category_id], references: [id])
+  productType ProductType @relation(fields: [product_type_id], references: [id])
+  cartItems   CartItem[]
+
+  @@map("products")
+}
+
+// Added for cart and checkout
+model Cart {
+  id         Int        @id @default(autoincrement())
+  user_id    Int
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+  items      CartItem[]
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("carts")
+}
+
+model CartItem {
+  id         Int     @id @default(autoincrement())
+  cart_id    Int
+  product_id Int
+  quantity   Int     @default(1)
+  price      Decimal
+
+  cart    Cart    @relation(fields: [cart_id], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@unique([cart_id, product_id], name: "cart_id_product_id")
+  @@map("cart_items")
+}
+
+model Order {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  total      Decimal
+  status     String   @default("PENDING")
+  method     String
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user    User     @relation(fields: [user_id], references: [id])
+  payment Payment?
+
+  @@map("orders")
+}
+
+model Payment {
+  id         Int      @id @default(autoincrement())
+  order_id   Int      @unique
+  provider   String
+  reference  String?
+  status     String   @default("INITIATED")
+  created_at DateTime @default(now())
+
+  order Order @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
